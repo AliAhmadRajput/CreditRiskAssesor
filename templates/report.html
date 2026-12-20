@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Risk Model: Baseline Report</title>
+<link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">Credit Risk Assessor</a>
+    <nav>
+      <a href="/model">Assess an applicant</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap report">
+
+<h1 class="verdict">At a {{ '%.2f'|format(m.threshold) }} cutoff, the model flags <span class="num">{{ pct(m.recall) }}</span> of defaulters, and {{ pct(m.precision) }} of its flags are correct.</h1>
+<p class="sub">Predicts whether a loan applicant defaults. Trained on {{ '{:,}'.format(m.rows) }} loans with a {{ pct(m.base_rate) }} default rate. Every number below comes from a held-out test set scored once.</p>
+
+<div class="kpis">
+  <div><b>{{ '%.3f'|format(m.roc_auc) }}</b><span>ROC-AUC</span></div>
+  <div><b>{{ '%.3f'|format(m.pr_auc) }}</b><span>PR-AUC</span></div>
+  <div><b>{{ (m.recall) }}</b><span>Recall at cutoff</span></div>
+  <div><b>{{ (m.precision) }}</b><span>Precision at cutoff</span></div>
+  {% if m.brier is defined %}<div><b>{{ '%.3f'|format(m.brier) }}</b><span>Brier score</span></div>{% endif %}
+</div>
+
+<h2>Compared with simpler models</h2>
+<p>A score means little alone. All models share one train/test split.</p>
+<div class="table-wrap"><table>
+  <tr><th>Model</th><th>ROC-AUC</th><th>PR-AUC</th></tr>
+  {% for name, b in (m.baselines or {}).items() %}
+  <tr><td>{{ name }}</td><td>{{ '%.3f'|format(b.roc_auc) }}</td><td>{{ '%.3f'|format(b.pr_auc) }}</td></tr>
+  {% endfor %}
+  <tr class="ours"><td>XGBoost pipeline (this model)</td><td>{{ '%.3f'|format(m.roc_auc) }}</td><td>{{ '%.3f'|format(m.pr_auc) }}</td></tr>
+</table></div>
+<p>PR-AUC matters most here because only about {{ pct(m.base_rate) }} of loans default. A random model scores near {{ '%.2f'|format(m.base_rate) }} on it.</p>
+
+<h2>How a loan becomes a score</h2>
+<p>One saved pipeline runs the same steps in training and on the website, so the two cannot drift apart.</p>
+<ol class="pipe">
+  <li><b>Clean.</b> Impossible ages and employment lengths become missing values instead of dropping rows.</li>
+  <li><b>Fill gaps.</b> Missing interest rates take the median for the loan's grade, learned from training data only. A flag records which rates were missing.</li>
+  <li><b>Build ratios.</b> Loan burden, career stability, and credit history relative to age and income.</li>
+  <li><b>Score.</b> Gradient-boosted trees (XGBoost) output a default probability.</li>
+</ol>
+
+<h2>Where it gets things wrong</h2>
+<p>The cutoff trades missed defaulters against false alarms. It was chosen on cross-validated training predictions with an F2 score, which counts a missed default as more costly than a rejected good borrower. The test set played no part in the choice.</p>
+<div class="pair">
+  {% if img.confusion %}<figure><img src="{{ img.confusion }}" alt="Confusion matrix"><figcaption>Rows are the truth, columns the prediction. The bottom-left cell is the defaulters the model missed.</figcaption></figure>{% endif %}
+  {% if img.pr_curve %}<figure><img src="{{ img.pr_curve }}" alt="Precision-recall curve"><figcaption>Lowering the cutoff moves right: more defaulters caught, lower precision.</figcaption></figure>{% endif %}
+</div>
+
+<h2>Are the probabilities trustworthy?</h2>
+<p>The website shows a probability, so it should match reality. Points near the diagonal mean a predicted 30% default risk really defaults about 30% of the time.</p>
+{% if img.calibration %}<figure><img src="{{ img.calibration }}" alt="Calibration curve"><figcaption>Points below the diagonal mean the model overstates risk. Class weighting during training can cause this.</figcaption></figure>{% endif %}
+
+<h2>What drives the score</h2>
+<p>SHAP splits each prediction into pushes from individual features. It describes how the model behaves, not what causes default.</p>
+{% if img.shap_bar %}<figure><img src="{{ img.shap_bar }}" alt="Average SHAP importance"><figcaption>Average size of each feature's push. Affordability (income, loan-to-income) and interest rate lead. No target-derived column appears.</figcaption></figure>{% endif %}
+{% if img.shap_beeswarm %}<figure><img src="{{ img.shap_beeswarm }}" alt="SHAP beeswarm"><figcaption>Each dot is one applicant. Right raises risk, left lowers it. Red means a high feature value.</figcaption></figure>{% endif %}
+{% if img.shap_waterfall %}<figure><img src="{{ img.shap_waterfall }}" alt="SHAP waterfall for one applicant"><figcaption>One applicant's score, built from the average. The website shows this chart for every prediction.</figcaption></figure>{% endif %}
+
+<h2>Checks against leakage</h2>
+<div class="table-wrap"><table>
+  <tr><th>Check</th><th>Result</th><th>Meaning</th></tr>
+  <tr><td>Train/test duplicate rows</td>
+      <td class="{{ 'ok' if m.duplicates_overlap == 0 else 'bad' }}">{{ m.duplicates_overlap }}</td>
+      <td>Identical rows on both sides would inflate scores.</td></tr>
+  <tr><td>AUC with shuffled labels</td>
+      <td class="{{ 'ok' if (m.shuffled_auc - 0.5)|abs < 0.03 else 'bad' }}">{{ '%.2f'|format(m.shuffled_auc) }}</td>
+      <td>Should sit near 0.50. Higher means information is leaking.</td></tr>
+  <tr><td>Preprocessing fitted on</td><td class="ok">Training data only</td><td>Medians and ratios never see test rows.</td></tr>
+  <tr><td>Test set scoring</td><td class="ok">Once</td><td>Model selection used cross-validation.</td></tr>
+</table></div>
+
+<h2>Limits</h2>
+<ul>
+  <li><b>Public dataset.</b> This is not real lender data, so real-world performance is unknown.</li>
+  <li><b>No fairness audit.</b> Age, housing, and similar features can act as proxies for protected groups.</li>
+  <li><b>Correlation only.</b> Owning a home predicts repayment here. It does not cause it.</li>
+  <li><b>Probabilities may run high</b> if class weighting was used. See the calibration chart.</li>
+  <li><b>No drift monitoring.</b> A changing applicant population would erode accuracy unseen.</li>
+  <li><b>Prototype.</b> Not for real lending decisions.</li>
+</ul>
+
+<footer>Generated by build_report.py from metrics.json. Retrain and rerun to refresh every number and chart.</footer>
+</main>
+</body>
+</html>

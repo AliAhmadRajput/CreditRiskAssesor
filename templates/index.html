@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit Risk Assessor: loan default estimates with reasons</title>
+    <meta name="description" content="A machine learning tool that estimates the chance a borrower defaults and shows which factors drove the estimate.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=Public+Sans:wght@400;600&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="top">
+    <div class="wrap">
+        <a class="brand" href="{{ url_for('home') }}">Credit Risk Assessor</a>
+        
+</header>
+
+<main class="wrap">
+
+    <section class="hero">
+        <div>
+            <h1>A default estimate that shows its work.</h1>
+            <p class="lede">Enter a loan application and get the chance the borrower defaults, plus the factors that pushed the estimate up or down.</p>
+            <div class="actions">
+                <a class="btn" href="{{ url_for('model') }}">Assess an applicant</a>
+                <a href="{{ url_for('report') }}">Read the model report</a>
+            </div>
+        </div>
+
+        <aside class="specimen" aria-label="Sample reading">
+            <h3>Sample reading</h3>
+            <p class="note">Invented numbers, to show how results look.</p>
+
+            <div class="row out">
+                <div class="line"><span>Loan as share of income</span><span class="val">0.31</span></div>
+                <div class="range"><span class="band" style="left:10%;width:40%"></span><span class="dot" style="left:62%"></span></div>
+                <div class="line"><span class="status">Above the typical range</span></div>
+            </div>
+            <div class="row out">
+                <div class="line"><span>Interest rate</span><span class="val">16.8%</span></div>
+                <div class="range"><span class="band" style="left:10%;width:40%"></span><span class="dot" style="left:59%"></span></div>
+                <div class="line"><span class="status">Above the typical range</span></div>
+            </div>
+            <div class="row in">
+                <div class="line"><span>Annual income</span><span class="val">$42,000</span></div>
+                <div class="range"><span class="band" style="left:17%;width:46%"></span><span class="dot" style="left:28%"></span></div>
+                <div class="line"><span class="status">Within the typical range</span></div>
+            </div>
+            <div class="key"><i></i>Middle 80% of applicants in the training data</div>
+        </aside>
+    </section>
+
+    <section class="block">
+        <h2>What you get</h2>
+        <div class="cols">
+            <div>
+                <h3>A probability, not a verdict</h3>
+                <p>The result is an estimated chance of default, such as 41%, with a plain label. It informs a decision. It does not make one.</p>
+            </div>
+            <div>
+                <h3>The reasons behind it</h3>
+                <p>A chart shows which details raised or lowered this applicant’s score, so the number can be questioned instead of taken on faith.</p>
+            </div>
+            <div>
+                <h3>Context for every input</h3>
+                <p>Each value is placed against typical applicants, so you can see whether 0.31 is high without knowing the dataset.</p>
+            </div>
+        </div>
+    </section>
+
+    {% if metrics %}
+    <section class="block">
+        <h2>How well it works</h2>
+        <p>Scored once on loans the model never saw during training. About {{ (metrics.base_rate * 100)|round|int }}% of these loans default, so a plain accuracy figure would flatter any model. These measures do not.</p>
+        <table>
+            <tr><th>Measure</th><th>Result</th><th>What it means</th></tr>
+            <tr><td class="n">{{ (metrics.recall * 100)|round|int }}%</td><td>Recall</td><td>Share of real defaulters the model flags</td></tr>
+            <tr><td class="n">{{ (metrics.precision * 100)|round|int }}%</td><td>Precision</td><td>Share of its flags that are correct</td></tr>
+            <tr><td class="n">{{ '%.2f'|format(metrics.roc_auc) }}</td><td>ROC-AUC</td><td>How well it ranks risky above safe, where 0.50 is chance</td></tr>
+        </table>
+        <p><a href="{{ url_for('report') }}">See the full report</a>, including the data, the checks against leakage, and what the model gets wrong.</p>
+    </section>
+    {% endif %}
+
+    <section class="block">
+        <h2>Before you rely on it</h2>
+        <p>This is a prototype trained on a public credit dataset, not on a lender’s records. It has not been audited for fairness, and its explanations describe how the model behaves, not what causes default. Do not use it for real lending decisions.</p>
+        <div class="actions">
+            <a class="btn" href="{{ url_for('model') }}">Assess an applicant</a>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    <div class="wrap"><p>Built by Ali as a machine learning portfolio project.</p></div>
+</footer>
+
+</body>
+</html>

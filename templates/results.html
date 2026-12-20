@@ -1,0 +1,358 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#f7f7f2">
+    <title>Assessment results | Credit Risk Assessor</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<main class="result-page">
+
+    <header class="result-header">
+        <a href="{{ url_for('home') }}" class="brand">
+            <span>Credit Risk <span>Assessor</span></span>
+        </a>
+
+        <span class="report-label">
+            <span class="status-dot"></span>
+            Assessment complete
+        </span>
+    </header>
+
+
+    <section class="result-intro">
+        <p class="eyebrow">Applicant assessment / Prediction report</p>
+
+        <h1>
+            Every number tells
+            <span>a story.</span>
+        </h1>
+
+        <p class="result-subtitle">
+            Here's what the model found when evaluating this applicant's
+            financial profile.
+        </p>
+    </section>
+
+
+    <section class="result-card">
+
+        <div class="result-topline">
+            <span>01 / Risk assessment</span>
+            <span class="live-indicator">
+                <span></span> Model prediction
+            </span>
+        </div>
+
+
+        <div class="verdict-layout">
+
+            <div class="verdict-copy">
+
+                {% if flagged %}
+                    <span class="verdict-tag high-risk">
+                        Elevated risk detected
+                    </span>
+
+                    <h2>
+                        A closer look
+                        <span>is warranted.</span>
+                    </h2>
+
+                    <p>
+                        The model identifies characteristics associated
+                        with a higher probability of loan default.
+                    </p>
+
+                {% else %}
+                    <span class="verdict-tag low-risk">
+                        Lower risk detected
+                    </span>
+
+                    <h2>
+                        A relatively
+                        <span>stable profile.</span>
+                    </h2>
+
+                    <p>
+                        The model identifies characteristics associated
+                        with a lower probability of loan default.
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+
+            <div class="risk-visual"
+                 data-risk="{{ (risk * 100)|round(1) }}">
+
+                <div class="risk-ring">
+
+                    <div class="risk-ring-inner">
+                        <span class="risk-number"
+                              data-target="{{ (risk * 100)|round(1) }}">
+                            0.0
+                        </span>
+
+                        <span class="risk-unit">%</span>
+                        <span class="risk-caption">Default probability</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="risk-scale">
+
+            <div class="scale-labels">
+                <span>Lower probability</span>
+                <span>Higher probability</span>
+            </div>
+
+            <div class="scale-track">
+                <div class="scale-indicator"
+                     data-risk="{{ (risk * 100)|round(1) }}">
+                </div>
+            </div>
+
+            <p>
+                This score represents the model's estimated probability
+                of default, not a guaranteed outcome.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    {% if reasons %}
+    <section class="result-section">
+
+        <div class="section-heading">
+            <span class="section-index">02</span>
+
+            <div>
+                <h2>What shaped this prediction?</h2>
+                <p>
+                    The characteristics that contributed to the
+                    applicant's final risk assessment.
+                </p>
+            </div>
+        </div>
+
+
+        <div class="reason-list">
+
+            {% for r in reasons %}
+
+            <article class="reason-item {{ 'reason-up' if r.raises else 'reason-down' }}">
+
+                <div class="reason-direction">
+                    {{ '↑' if r.raises else '↓' }}
+                </div>
+
+                <div class="reason-content">
+                    <span class="reason-type">
+                        {{ 'Increases risk' if r.raises else 'Reduces risk' }}
+                    </span>
+
+                    <p>{{ r.text }}</p>
+                </div>
+
+                <span class="reason-symbol">
+                    {{ '+' if r.raises else '−' }}
+                </span>
+
+            </article>
+
+            {% endfor %}
+
+        </div>
+
+        <p class="reason-disclaimer">
+            These factors explain how the model arrived at its prediction.
+            They do not establish causation.
+        </p>
+
+    </section>
+    {% endif %}
+
+
+    {% if plot %}
+    <section class="result-section explanation-section">
+
+        <div class="section-heading">
+            <span class="section-index">03</span>
+
+            <div>
+                <h2>Inside the decision.</h2>
+                <p>
+                    A visual breakdown of the individual contributions
+                    behind this applicant's prediction.
+                </p>
+            </div>
+        </div>
+
+
+        <div class="chart-card">
+
+            <div class="chart-header">
+                <div>
+                    <span class="chart-eyebrow">SHAP EXPLANATION</span>
+                    <h3>Individual risk decomposition</h3>
+                </div>
+
+                <span class="chart-badge">Waterfall analysis</span>
+            </div>
+
+            <div class="chart-container">
+                <img
+                    src="{{ url_for('static', filename='waterfalls/' ~ plot) }}"
+                    alt="Waterfall chart showing factors contributing to the applicant's predicted default risk"
+                    loading="lazy">
+            </div>
+
+            <div class="chart-legend">
+                <span><i class="legend-red"></i> Raises risk</span>
+                <span><i class="legend-blue"></i> Lowers risk</span>
+            </div>
+
+            <p class="chart-note">
+                Bar sizes represent SHAP contributions in log-odds,
+                not percentage points. Compare their relative influence
+                rather than interpreting each bar as a probability.
+            </p>
+
+        </div>
+
+    </section>
+    {% endif %}
+
+
+    <section class="result-footer">
+
+        <div>
+            <span class="footer-eyebrow">The next step</span>
+            <h2>Every assessment is a new perspective.</h2>
+            <p>
+                Explore another applicant's financial profile
+                and see what the model discovers.
+            </p>
+        </div>
+
+        <a href="{{ url_for('model') }}" class="another-button">
+            <span>New assessment</span>
+            <span class="button-arrow">↗</span>
+        </a>
+
+    </section>
+
+
+    <footer class="page-footer">
+        <span>Credit Risk Assessor</span>
+        <span>Machine learning · Model interpretation</span>
+        <span>Predictions are informational, not lending decisions.</span>
+    </footer>
+
+</main>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    // Animate the risk percentage.
+    const ring = document.querySelector(".risk-visual");
+    const number = document.querySelector(".risk-number");
+    const indicator = document.querySelector(".scale-indicator");
+
+    if (!ring || !number) return;
+
+    const target = Math.min(
+        100,
+        Math.max(0, Number(ring.dataset.risk) || 0)
+    );
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    const duration = reducedMotion ? 0 : 1300;
+    const start = performance.now();
+
+    const easeOut = t => 1 - Math.pow(1 - t, 4);
+
+    function animate(now) {
+
+        const progress = duration
+            ? Math.min((now - start) / duration, 1)
+            : 1;
+
+        const value = target * easeOut(progress);
+
+        number.textContent = value.toFixed(1);
+
+        ring.style.setProperty(
+            "--risk-angle",
+            `${value * 3.6}deg`
+        );
+
+        if (indicator) {
+            indicator.style.left = `${value}%`;
+        }
+
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        }
+
+    }
+
+    requestAnimationFrame(animate);
+
+
+    // Reveal sections as they enter the viewport.
+    const sections = document.querySelectorAll(
+        ".result-section, .result-footer"
+    );
+
+    if ("IntersectionObserver" in window && !reducedMotion) {
+
+        const observer = new IntersectionObserver(entries => {
+
+            entries.forEach(entry => {
+
+                if (entry.isIntersecting) {
+                    entry.target.classList.add("is-visible");
+                    observer.unobserve(entry.target);
+                }
+
+            });
+
+        }, {
+            threshold: 0.12
+        });
+
+        sections.forEach(section => observer.observe(section));
+
+    } else {
+        sections.forEach(section => {
+            section.classList.add("is-visible");
+        });
+    }
+
+});
+</script>
+
+</body>
+</html>
